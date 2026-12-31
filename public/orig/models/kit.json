@@ -1,0 +1,965 @@
+{
+ "ac_unit": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.43,
+    -0.18,
+    0.0
+   ],
+   "max": [
+    0.43,
+    0.651,
+    0.447
+   ]
+  },
+  "triangles": 46,
+  "vertices": 90,
+  "tintLum": null
+ },
+ "acp_win": {
+  "opening": [
+   1.5,
+   1.8
+  ],
+  "bbox": {
+   "min": [
+    -0.9,
+    -0.15,
+    -0.085
+   ],
+   "max": [
+    0.9,
+    1.95,
+    0.16
+   ]
+  },
+  "triangles": 58,
+  "vertices": 104,
+  "tintLum": 0.398
+ },
+ "awning": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -1.35,
+    0.0,
+    0.0
+   ],
+   "max": [
+    1.35,
+    0.82,
+    1.204
+   ]
+  },
+  "triangles": 36,
+  "vertices": 72,
+  "tintLum": 0.355
+ },
+ "bougain": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -1.0,
+    -0.0001,
+    -0.0153
+   ],
+   "max": [
+    1.0,
+    2.0,
+    0.366
+   ]
+  },
+  "triangles": 64,
+  "vertices": 72,
+  "tintLum": null
+ },
+ "dish": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.3885,
+    0.0,
+    0.0284
+   ],
+   "max": [
+    0.4266,
+    1.1725,
+    0.6926
+   ]
+  },
+  "triangles": 86,
+  "vertices": 137,
+  "tintLum": null
+ },
+ "door_balc": {
+  "opening": [
+   0.9,
+   2.1
+  ],
+  "bbox": {
+   "min": [
+    -0.45,
+    0.0,
+    -0.062
+   ],
+   "max": [
+    0.45,
+    2.1,
+    0.021
+   ]
+  },
+  "triangles": 58,
+  "vertices": 100,
+  "tintLum": 0.077
+ },
+ "door_steel": {
+  "opening": [
+   1.1,
+   2.1
+  ],
+  "bbox": {
+   "min": [
+    -0.55,
+    0.0,
+    -0.028
+   ],
+   "max": [
+    0.55,
+    2.1,
+    0.02
+   ]
+  },
+  "triangles": 48,
+  "vertices": 88,
+  "tintLum": 0.117
+ },
+ "gas": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.1666,
+    0.0,
+    0.0116
+   ],
+   "max": [
+    0.1666,
+    0.64,
+    0.3284
+   ]
+  },
+  "triangles": 156,
+  "vertices": 266,
+  "tintLum": null
+ },
+ "gate": {
+  "opening": [
+   2.6,
+   2.4
+  ],
+  "bbox": {
+   "min": [
+    -1.3,
+    0.06,
+    -0.05
+   ],
+   "max": [
+    1.3,
+    2.4,
+    0.062
+   ]
+  },
+  "triangles": 108,
+  "vertices": 210,
+  "tintLum": 0.111
+ },
+ "glass_bay": {
+  "opening": [
+   1.5,
+   3.2
+  ],
+  "bbox": {
+   "min": [
+    -0.75,
+    0.0,
+    -0.02
+   ],
+   "max": [
+    0.75,
+    3.2,
+    0.045
+   ]
+  },
+  "triangles": 70,
+  "vertices": 140,
+  "tintLum": null
+ },
+ "lamp_wall": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.158,
+    0.168,
+    0.0
+   ],
+   "max": [
+    0.158,
+    0.3921,
+    0.5703
+   ]
+  },
+  "triangles": 108,
+  "vertices": 210,
+  "tintLum": null
+ },
+ "laundry": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -1.25,
+    0.0972,
+    -0.0408
+   ],
+   "max": [
+    1.25,
+    1.1347,
+    0.064
+   ]
+  },
+  "triangles": 120,
+  "vertices": 240,
+  "tintLum": 0.19
+ },
+ "meter": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.29,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.29,
+    1.0241,
+    0.1383
+   ]
+  },
+  "triangles": 158,
+  "vertices": 316,
+  "tintLum": null
+ },
+ "nw_cornice": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.5,
+    0.27,
+    0.165
+   ]
+  },
+  "triangles": 56,
+  "vertices": 112,
+  "tintLum": null
+ },
+ "nw_door": {
+  "opening": [
+   1.0,
+   1.9
+  ],
+  "bbox": {
+   "min": [
+    -0.94,
+    0.0,
+    -0.08
+   ],
+   "max": [
+    0.94,
+    2.007,
+    0.16
+   ]
+  },
+  "triangles": 194,
+  "vertices": 342,
+  "tintLum": null
+ },
+ "nw_shop": {
+  "opening": [
+   2.4,
+   2.2
+  ],
+  "bbox": {
+   "min": [
+    -1.54,
+    0.0,
+    -1.25
+   ],
+   "max": [
+    1.54,
+    2.315,
+    0.242
+   ]
+  },
+  "triangles": 680,
+  "vertices": 1314,
+  "tintLum": null
+ },
+ "nw_strut": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.1,
+    -0.0291,
+    0.0
+   ],
+   "max": [
+    0.1,
+    1.2,
+    0.8516
+   ]
+  },
+  "triangles": 96,
+  "vertices": 132,
+  "tintLum": null
+ },
+ "nw_win_l": {
+  "opening": [
+   2.2,
+   1.5
+  ],
+  "bbox": {
+   "min": [
+    -1.22,
+    -0.1,
+    0.0
+   ],
+   "max": [
+    1.22,
+    1.56,
+    0.4606
+   ]
+  },
+  "triangles": 242,
+  "vertices": 368,
+  "tintLum": null
+ },
+ "nw_win_m": {
+  "opening": [
+   1.1,
+   1.3
+  ],
+  "bbox": {
+   "min": [
+    -1.07,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    1.07,
+    1.407,
+    0.154
+   ]
+  },
+  "triangles": 270,
+  "vertices": 456,
+  "tintLum": null
+ },
+ "nw_win_s": {
+  "opening": [
+   0.7,
+   0.9
+  ],
+  "bbox": {
+   "min": [
+    -0.63,
+    0.0,
+    -0.2
+   ],
+   "max": [
+    0.63,
+    0.956,
+    0.099
+   ]
+  },
+  "triangles": 234,
+  "vertices": 400,
+  "tintLum": null
+ },
+ "pipe": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.085,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.085,
+    1.0,
+    0.1478
+   ]
+  },
+  "triangles": 60,
+  "vertices": 112,
+  "tintLum": null
+ },
+ "pots": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.58,
+    0.0,
+    -0.0372
+   ],
+   "max": [
+    0.5758,
+    0.6844,
+    0.3166
+   ]
+  },
+  "triangles": 160,
+  "vertices": 312,
+  "tintLum": null
+ },
+ "rail_cement": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    0.0,
+    -0.115
+   ],
+   "max": [
+    0.5,
+    0.95,
+    0.115
+   ]
+  },
+  "triangles": 220,
+  "vertices": 440,
+  "tintLum": null
+ },
+ "rail_iron": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    0.0,
+    -0.022
+   ],
+   "max": [
+    0.5,
+    0.95,
+    0.022
+   ]
+  },
+  "triangles": 28,
+  "vertices": 56,
+  "tintLum": null
+ },
+ "rail_steel": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    0.0,
+    -0.0416
+   ],
+   "max": [
+    0.5,
+    0.951,
+    0.0416
+   ]
+  },
+  "triangles": 80,
+  "vertices": 160,
+  "tintLum": null
+ },
+ "rana_col": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.25,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.25,
+    3.2,
+    0.25
+   ]
+  },
+  "triangles": 86,
+  "vertices": 156,
+  "tintLum": null
+ },
+ "rana_cornice": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    0.0,
+    0.0
+   ],
+   "max": [
+    0.5,
+    0.605,
+    0.385
+   ]
+  },
+  "triangles": 84,
+  "vertices": 167,
+  "tintLum": null
+ },
+ "rana_win": {
+  "opening": [
+   1.1,
+   2.1
+  ],
+  "bbox": {
+   "min": [
+    -0.9479,
+    -0.27,
+    -0.065
+   ],
+   "max": [
+    0.9479,
+    2.9147,
+    0.215
+   ]
+  },
+  "triangles": 212,
+  "vertices": 380,
+  "tintLum": 0.101
+ },
+ "rebar": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.15,
+    0.0,
+    -0.1694
+   ],
+   "max": [
+    0.1645,
+    1.1,
+    0.15
+   ]
+  },
+  "triangles": 154,
+  "vertices": 308,
+  "tintLum": null
+ },
+ "shop_brass": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 526,
+  "vertices": 1010,
+  "tintLum": null
+ },
+ "shop_cloth": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 287,
+  "vertices": 535,
+  "tintLum": 0.241
+ },
+ "shop_kirana": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 310,
+  "vertices": 642,
+  "tintLum": null
+ },
+ "shop_mobile": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 192,
+  "vertices": 382,
+  "tintLum": 0.084
+ },
+ "shop_momo": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.314
+   ]
+  },
+  "triangles": 322,
+  "vertices": 642,
+  "tintLum": 0.135
+ },
+ "shop_pharm": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 230,
+  "vertices": 458,
+  "tintLum": 0.08
+ },
+ "shop_thanka": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.3777,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 420,
+  "vertices": 770,
+  "tintLum": null
+ },
+ "shop_trek": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.37,
+    0.0,
+    -1.55
+   ],
+   "max": [
+    1.37,
+    2.6,
+    0.312
+   ]
+  },
+  "triangles": 276,
+  "vertices": 466,
+  "tintLum": 0.11
+ },
+ "shut_a": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.35,
+    0.0,
+    -0.055
+   ],
+   "max": [
+    1.35,
+    2.6,
+    0.05
+   ]
+  },
+  "triangles": 42,
+  "vertices": 84,
+  "tintLum": 0.132
+ },
+ "shut_b": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.35,
+    0.0,
+    -0.055
+   ],
+   "max": [
+    1.35,
+    2.6,
+    0.05
+   ]
+  },
+  "triangles": 42,
+  "vertices": 84,
+  "tintLum": 0.214
+ },
+ "shut_c": {
+  "opening": [
+   2.7,
+   2.6
+  ],
+  "bbox": {
+   "min": [
+    -1.35,
+    0.0,
+    -0.055
+   ],
+   "max": [
+    1.35,
+    2.6,
+    0.05
+   ]
+  },
+  "triangles": 42,
+  "vertices": 84,
+  "tintLum": 0.282
+ },
+ "solar": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.9,
+    0.0,
+    -0.866
+   ],
+   "max": [
+    0.9,
+    1.5368,
+    0.6902
+   ]
+  },
+  "triangles": 88,
+  "vertices": 168,
+  "tintLum": null
+ },
+ "tank_black": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5235,
+    0.0,
+    -0.5235
+   ],
+   "max": [
+    0.5235,
+    1.715,
+    0.64
+   ]
+  },
+  "triangles": 192,
+  "vertices": 368,
+  "tintLum": null
+ },
+ "tank_steel": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.466,
+    0.0,
+    -0.4543
+   ],
+   "max": [
+    0.466,
+    1.816,
+    0.4543
+   ]
+  },
+  "triangles": 182,
+  "vertices": 344,
+  "tintLum": null
+ },
+ "tin_canopy": {
+  "opening": null,
+  "bbox": {
+   "min": [
+    -0.5,
+    -0.28,
+    0.0
+   ],
+   "max": [
+    0.5,
+    0.341,
+    1.001
+   ]
+  },
+  "triangles": 34,
+  "vertices": 68,
+  "tintLum": null
+ },
+ "win_alu": {
+  "opening": [
+   1.5,
+   1.35
+  ],
+  "bbox": {
+   "min": [
+    -0.8,
+    -0.06,
+    -0.066
+   ],
+   "max": [
+    0.8,
+    1.35,
+    0.07
+   ]
+  },
+  "triangles": 66,
+  "vertices": 116,
+  "tintLum": null
+ },
+ "win_alu3": {
+  "opening": [
+   2.4,
+   1.5
+  ],
+  "bbox": {
+   "min": [
+    -1.25,
+    -0.06,
+    -0.066
+   ],
+   "max": [
+    1.25,
+    1.5,
+    0.07
+   ]
+  },
+  "triangles": 88,
+  "vertices": 156,
+  "tintLum": null
+ },
+ "win_small": {
+  "opening": [
+   0.6,
+   0.6
+  ],
+  "bbox": {
+   "min": [
+    -0.34,
+    -0.045,
+    -0.065
+   ],
+   "max": [
+    0.34,
+    0.6,
+    0.05
+   ]
+  },
+  "triangles": 44,
+  "vertices": 80,
+  "tintLum": 0.115
+ },
+ "win_wood": {
+  "opening": [
+   1.2,
+   1.35
+  ],
+  "bbox": {
+   "min": [
+    -0.67,
+    -0.07,
+    -0.058
+   ],
+   "max": [
+    0.67,
+    1.35,
+    0.075
+   ]
+  },
+  "triangles": 78,
+  "vertices": 132,
+  "tintLum": 0.071
+ },
+ "win_wood3": {
+  "opening": [
+   1.8,
+   1.35
+  ],
+  "bbox": {
+   "min": [
+    -0.97,
+    -0.07,
+    -0.058
+   ],
+   "max": [
+    0.97,
+    1.35,
+    0.075
+   ]
+  },
+  "triangles": 102,
+  "vertices": 172,
+  "tintLum": 0.106
+ }
+}

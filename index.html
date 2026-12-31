@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1c1410" />
+  <meta name="description" content="Yatra: Kathmandu, on a Bullet. A fan-made browser ride through the Kathmandu Valley." />
+  <title>Yatra · Kathmandu, on a Bullet</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231c1611'/%3E%3Ccircle cx='18' cy='42' r='9' fill='none' stroke='%23f2a32b' stroke-width='4'/%3E%3Ccircle cx='46' cy='42' r='9' fill='none' stroke='%23f2a32b' stroke-width='4'/%3E%3Cpath d='M18 42 L28 22 L42 22 L46 42 M28 22 L32 42 L42 42' fill='none' stroke='%23f5f0e6' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+<div id="app">
+  <canvas id="scene"></canvas>
+
+  <div id="loading">
+    <div class="loadInner">
+      <div class="loadNp">यात्रा</div>
+      <div class="loadTitle">YATRA</div>
+      <div class="loadSub">Waking the valley…</div>
+      <div class="loadBar"><i id="loadFill"></i></div>
+      <div class="loadStep" id="loadStep">Rolling out the map</div>
+    </div>
+  </div>
+
+  <!-- ============ TITLE ============ -->
+  <section id="title" class="screen hidden">
+    <div class="titleVignette"></div>
+    <header class="titleTop">
+      <button id="aboutBtnTitle" class="chip">About</button>
+      <button id="soundBtnTitle" class="chip iconChip">♪ <span>Sound on</span></button>
+    </header>
+
+    <div class="mark">
+      <div class="markOm">॥</div>
+      <div class="markNp">यात्रा</div>
+      <h1>YATRA</h1>
+      <div class="markRule"><span></span><i>✦</i><span></span></div>
+      <p class="markSub">Kathmandu, on a Bullet</p>
+    </div>
+
+    <div class="deck">
+      <div class="way">
+        <div class="wayTrack">
+          <div class="wayFill" id="wayFill"></div>
+          <div class="wayDot" id="wayDot">
+            <svg viewBox="0 0 44 26" width="34" height="20" aria-hidden="true"><circle cx="9" cy="18" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="35" cy="18" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 18 L17 8 L29 8 L35 18 M17 8 L21 18 L29 18 M13 6 L19 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="wayLabels"><span>Basantapur</span><span>39 places to find</span><span>the long way round</span></div>
+      </div>
+
+      <div class="tell"><span class="tellLine"></span><span id="titleTell">Ready to ride</span><span class="tellLine"></span></div>
+
+      <div class="inside">
+        <div class="views">
+          <div class="columnLabel">View</div>
+          <button class="card" data-view="first"><b>First person</b><span>Rider’s eyes</span></button>
+          <button class="card on" data-view="chase"><b>Third person</b><span>Behind the bike</span></button>
+        </div>
+
+        <div class="goWrap">
+          <button id="go" class="go" aria-label="Kick-start the Bullet">
+            <span class="goKicker">Start the engine</span>
+            <span class="goMain">Kick-start</span>
+          </button>
+          <span class="goHint">or press <kbd>Enter</kbd></span>
+        </div>
+
+        <div class="times">
+          <div class="columnLabel">Time of day</div>
+          <button class="card" data-time="day"><b>Morning</b><span>Clear Himalayan light</span></button>
+          <button class="card on" data-time="gold"><b>Golden hour</b><span>The valley glows</span></button>
+          <button class="card" data-time="dusk"><b>Dusk</b><span>Lamps and stars</span></button>
+        </div>
+      </div>
+
+      <div class="keys" aria-hidden="true">
+        <span><kbd>W</kbd><kbd>↑</kbd> ride</span>
+        <span><kbd>S</kbd> brake</span>
+        <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+        <span><kbd>Shift</kbd> boost</span>
+        <span><kbd>Space</kbd> hard brake</span>
+        <span><kbd>E</kbd> on foot</span>
+        <span><kbd>N</kbd> namaste</span>
+        <span><kbd>H</kbd> horn</span>
+        <span><kbd>V</kbd> view</span>
+        <span><kbd>M</kbd> map</span>
+        <span><kbd>R</kbd> reset</span>
+      </div>
+
+      <div class="titleFoot">
+        <span>39 places · two bonus spots · one Bullet</span>
+        <span class="footDot">·</span>
+        <span>A fan-made tribute in the browser</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HUD ============ -->
+  <section id="hud" class="hidden">
+    <div id="hudTopLeft">
+      <div class="mapDisc">
+        <canvas id="minimap" width="180" height="180"></canvas>
+        <span class="north">N</span>
+        <button id="mapDiscBtn" class="mapDiscBtn" title="Open map (M)"><span>MAP</span></button>
+      </div>
+      <div class="locPanel">
+        <button id="whereBtn" class="whereBtn"><span class="k">M</span> Where to?</button>
+        <div class="placeNow"><span id="placeKind" class="kindTag">Place</span><strong id="placeName">Basantapur</strong></div>
+        <div class="locRow"><span id="headingText">North · 0°</span><span class="sep">•</span><span id="foundCount">0 / 39 found</span></div>
+        <div class="miniRoute hidden" id="miniRoute">
+          <span class="routeDiamond">◆</span><span id="routeText">Route</span>
+          <button id="routeCancel" title="Cancel route">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="hudTopRight">
+      <button id="viewBtn" class="pill" title="Change view (V)"><span class="ico">◉</span> <span class="lbl">View</span></button>
+      <button id="soundBtnHud" class="pill" title="Sound"><span class="ico">♪</span> <span class="lbl">Sound</span></button>
+      <button id="pauseBtn" class="pill" title="Pause (Esc)"><span class="ico">Ⅱ</span> <span class="lbl">Pause</span></button>
+    </div>
+
+    <div id="compass" class="compass" aria-hidden="true"><div class="compassTape" id="compassTape"></div><i class="compassMark"></i></div>
+
+    <div id="prompt" class="prompt hidden"><span id="promptKey" class="pkey">N</span><span id="promptText"></span></div>
+
+    <div id="modePill" class="modePill">RIDING</div>
+
+    <div class="speedo">
+      <canvas id="speedoGauge" width="240" height="150"></canvas>
+      <div class="speedRead">
+        <span id="speedVal">0</span>
+        <small>km/h</small>
+        <div id="boostTag" class="boostTag hidden">BOOST</div>
+      </div>
+    </div>
+
+    <div id="hintBar" class="hintBar">
+      <span><kbd>W</kbd><kbd>S</kbd> ride</span>
+      <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+      <span><kbd>Shift</kbd> boost</span>
+      <span><kbd>Space</kbd> brake</span>
+      <span><kbd>E</kbd> get off</span>
+      <span><kbd>N</kbd> namaste</span>
+      <span><kbd>H</kbd> horn</span>
+      <span><kbd>V</kbd> view</span>
+      <span><kbd>M</kbd> map</span>
+      <span><kbd>R</kbd> reset</span>
+    </div>
+
+    <div id="bubbleLayer"></div>
+    <div id="touch" class="touch">
+      <div id="joy" class="joy">
+        <div class="joyRing"></div>
+        <div id="joyKnob" class="joyKnob"></div>
+        <span class="joyHint">RIDE</span>
+      </div>
+      <div class="touchBtns">
+        <button class="tbtn boost" data-touch="boost">⚡<small>Boost</small></button>
+        <button class="tbtn" data-touch="horn">📯<small>Horn</small></button>
+        <button class="tbtn" data-touch="namaste">🙏<small>Namaste</small></button>
+        <button class="tbtn" data-touch="action" id="touchAction">🚶<small>Walk</small></button>
+        <button class="tbtn" data-touch="view">◉<small>View</small></button>
+        <button class="tbtn" data-touch="map">🗺<small>Map</small></button>
+      </div>
+    </div>
+  </section>
+
+  <div id="toasts"></div>
+  <div id="fade"></div>
+  <div id="flash"></div>
+
+  <!-- ============ MAP ============ -->
+  <div id="mapOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Map of Kathmandu Valley">
+    <div class="mapPanel">
+      <header class="panelHead">
+        <div>
+          <div class="eyebrow">Yatra · Kathmandu Valley</div>
+          <h2>Where to?</h2>
+        </div>
+        <div class="mapStats">
+          <span id="mapFound">0 / 39 found</span>
+          <button id="mapClose" class="xBtn" title="Close map (Esc)">✕</button>
+        </div>
+      </header>
+      <div class="mapBody">
+        <div class="mapCanvasWrap" id="mapWrap">
+          <canvas id="mapCanvas" width="1280" height="1100"></canvas>
+          <div class="mapZoom">
+            <button id="mapZoomIn" title="Zoom in">+</button>
+            <button id="mapZoomOut" title="Zoom out">−</button>
+            <button id="mapCenter" title="Centre on me">◎</button>
+          </div>
+          <div class="mapLegend">
+            <span><i class="lg me"></i>You</span>
+            <span><i class="lg place"></i>Found</span>
+            <span><i class="lg unknown"></i>Not yet</span>
+            <span><i class="lg bonus"></i>Bonus</span>
+            <span><i class="lg route"></i>Golden route</span>
+          </div>
+          <div class="mapHelp">Drag to pan · Scroll to zoom · Click a dot</div>
+        </div>
+        <aside class="mapSide">
+          <div class="searchBox">
+            <span class="searchIcon">⌕</span>
+            <input id="mapSearch" type="search" placeholder="Search places, streets, shops…" autocomplete="off" spellcheck="false" />
+            <button id="searchClear" class="searchClear" title="Clear">✕</button>
+          </div>
+          <div id="searchResults" class="searchResults hidden"></div>
+          <div id="placeCard" class="placeCard">
+            <div class="pcTop"><span id="pcKind" class="kindTag">Temple</span><span id="pcFound" class="pcFound">Not found yet</span></div>
+            <h3 id="pcName">Pick a place</h3>
+            <div id="pcNp" class="pcNp"></div>
+            <p id="pcText">Search for a place, or tap any dot on the map. Choose <b>Ride there</b> for a golden route, or <b>Start from here</b> to jump across the valley.</p>
+            <div id="pcMeta" class="pcMeta"></div>
+            <div class="pcActions">
+              <button id="rideThereBtn" class="btn primary" disabled>Ride there <span>→ golden route</span></button>
+              <button id="startHereBtn" class="btn ghost" disabled>Start from here <span>fast travel</span></button>
+            </div>
+            <div id="pcHint" class="pcHint"></div>
+          </div>
+          <div class="mapListHead"><span>Places</span><span id="mapListSub"></span></div>
+          <div id="mapList" class="mapList"></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ PAUSE ============ -->
+  <div id="pauseOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Pause menu">
+    <div class="pausePanel">
+      <header class="panelHead">
+        <div>
+          <div class="eyebrow">Yatra · Kathmandu</div>
+          <h2>Paused</h2>
+        </div>
+        <button id="pauseResumeX" class="xBtn" title="Resume (Esc)">✕</button>
+      </header>
+      <div class="pauseBody">
+        <div class="setGroup">
+          <div class="setLabel">View</div>
+          <div class="choiceRow" id="pauseView">
+            <button class="choice" data-view="first">Rider’s eyes</button>
+            <button class="choice" data-view="chase">Behind the bike</button>
+          </div>
+        </div>
+        <div class="setGroup">
+          <div class="setLabel">Time of day</div>
+          <div class="choiceRow" id="pauseTime">
+            <button class="choice" data-time="day">Morning</button>
+            <button class="choice" data-time="gold">Golden hour</button>
+            <button class="choice" data-time="dusk">Dusk</button>
+          </div>
+        </div>
+        <div class="setRow">
+          <div><b>Festival signs &amp; lights</b><span>Neon, shop signs and the evening glow</span></div>
+          <button class="toggle" id="toggleFestive" role="switch" aria-label="Festival signs and lights"></button>
+        </div>
+        <div class="setRow">
+          <div><b>Falling off the bike</b><span>Hard crashes throw you and the Bullet down</span></div>
+          <button class="toggle" id="toggleFalling" role="switch" aria-label="Falling off the bike"></button>
+        </div>
+        <div class="setRow">
+          <div><b>Sound</b><span>Engine, horn, bells and street ambience</span></div>
+          <button class="toggle" id="toggleSound" role="switch" aria-label="Sound"></button>
+        </div>
+        <div class="setGroup">
+          <div class="setLabel">Traffic</div>
+          <div class="choiceRow" id="pauseTraffic">
+            <button class="choice" data-traffic="0">Empty</button>
+            <button class="choice" data-traffic="1">Calm</button>
+            <button class="choice" data-traffic="2">Normal</button>
+            <button class="choice" data-traffic="3">Busy</button>
+          </div>
+        </div>
+        <div class="setGroup">
+          <div class="setLabel">People &amp; dogs</div>
+          <div class="choiceRow" id="pausePeople">
+            <button class="choice" data-people="0">Empty</button>
+            <button class="choice" data-people="1">Quiet</button>
+            <button class="choice" data-people="2">Lively</button>
+            <button class="choice" data-people="3">Bustling</button>
+          </div>
+        </div>
+      </div>
+      <footer class="pauseFoot">
+        <button id="pauseResume" class="btn primary">Resume the ride <span>Esc</span></button>
+        <div class="pauseFootLinks">
+          <button id="pauseReset" class="btn ghost">Reset to Basantapur</button>
+          <button id="pauseTitle" class="btn ghost">Back to title</button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ============ ABOUT ============ -->
+  <div id="aboutOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="About Yatra">
+    <div class="aboutPanel">
+      <header class="panelHead">
+        <div>
+          <div class="eyebrow">About this ride</div>
+          <h2>Yatra</h2>
+        </div>
+        <button id="aboutClose" class="xBtn" title="Close">✕</button>
+      </header>
+      <div class="aboutBody">
+        <p><b>Yatra</b> is a slow ride through Kathmandu Valley. One Bullet motorcycle, 39 places to find and two bonus spots. There is no clock and no score to beat: the valley is the point.</p>
+        <p>A fan-made browser ride for the original <i>Yatra: Kathmandu</i> (yatrakathmandu.com). It uses the original game's 3D landmark models, motorcycle and rider models, sound samples, and its OpenStreetMap-derived map of Kathmandu: real roads, rivers, ponds, green areas, landmark positions and place names. Map data © OpenStreetMap contributors. It is not affiliated with or endorsed by the original game.</p>
+        <p>The motorcycle uses a five-speed gearbox model: torque curve, engine braking, rolling resistance, slope and speed limits that follow the road you are on.</p>
+        <h3>How to ride</h3>
+        <div class="aboutKeys">
+          <span><kbd>W</kbd><kbd>↑</kbd> throttle</span>
+          <span><kbd>S</kbd><kbd>↓</kbd> brake / reverse</span>
+          <span><kbd>A</kbd><kbd>D</kbd> steer</span>
+          <span><kbd>Shift</kbd> boost / run</span>
+          <span><kbd>Space</kbd> hard brake</span>
+          <span><kbd>F</kbd> + <kbd>W</kbd> wheelie</span>
+          <span><kbd>E</kbd> get off / on the bike</span>
+          <span><kbd>N</kbd> namaste, sorry, bell, wheels, lamp</span>
+          <span><kbd>H</kbd> horn</span>
+          <span><kbd>V</kbd> change view</span>
+          <span><kbd>M</kbd> map and fast travel</span>
+          <span><kbd>R</kbd> reset to Basantapur</span>
+          <span><kbd>Esc</kbd> pause and settings</span>
+          <span><kbd>G</kbd> or <kbd>P</kbd> selfie</span>
+        </div>
+        <h3>Finding places</h3>
+        <p>Ride close to a landmark and it is marked as found. Open the map to search, set a golden route, or start from a place. Some places ask more of you: climb Swayambhu on foot, and walk around Boudha turning the prayer wheels and lighting a lamp with <kbd>N</kbd>.</p>
+        <p>Locals do not like being startled. If someone shouts, stop and press <kbd>N</kbd> to say sorry. On foot, <kbd>N</kbd> greets people with a namaste.</p>
+        <h3>Touch screens</h3>
+        <p>Use the left stick to ride and steer. The buttons on the right boost, sound the horn, say namaste, get off the bike, change the view and open the map.</p>
+        <p class="aboutSmall">Typefaces: Marcellus, Mukta and Tiro Devanagari Sanskrit (SIL Open Font License). Built with Three.js and Vite. Models, sounds and map data come from the original game; map data © OpenStreetMap contributors. Made with love for the valley.</p>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

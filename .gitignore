@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dev.log
+shot*.png
+screenshots/
+tools/orig_dl/

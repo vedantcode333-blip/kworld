@@ -1,0 +1,17 @@
+HTTP/2 200 
+accept-ranges: bytes
+alt-svc: h3=":443"; ma=2592000
+cache-control: no-cache
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+cross-origin-resource-policy: same-origin
+date: Sat, 26 Dec 2026 15:59:52 GMT
+etag: "dnuqsan9p79cxmq"
+last-modified: Sat, 26 Dec 2026 14:42:39 GMT
+server: Caddy
+vary: Accept-Encoding
+via: 1.1 Caddy
+x-content-type-options: nosniff
+x-frame-options: SAMEORIGIN
+content-length: 43586
+
