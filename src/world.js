@@ -12,6 +12,7 @@ import {
 import { OD } from './geodata.js';
 import { buildOrigLandmarks, ORIG_ON } from './origlandmarks.js';
 import { buildOrigDress } from './origdress.js';
+import { loadOrigTerrain, origHeight, origMapAvailable, inOrigCell, buildOrigMap, syncOrigMap } from './origmap.js';
 import { loadOrigSky, loadCityMap, loadHimal, makeSkyDome, makeHimalDome, setHimalTime, ORIG_TIME, GROUND_RECT } from './origsky.js';
 
 export function rng(seed = 1234567) {
@@ -30,7 +31,9 @@ function bump(x, z, c) {
   const t = (d - c.topR) / (c.R - c.topR);
   return c.h * Math.pow(1 - t * t, 1.55);
 }
+let origTerrainFn = null;
 export function terrainHeight(x, z) {
+  if (origTerrainFn) return origTerrainFn(x, z);
   return bump(x, z, SwayambhuHill) + bump(x, z, KirtipurHill);
 }
 
@@ -306,6 +309,12 @@ export async function buildWorld(scene, renderer) {
   };
   world.group.name = 'world';
   scene.add(world.group);
+  let origMapOn = false;
+  if (ORIG_ON) {
+    const tr = await loadOrigTerrain();
+    if (tr) origTerrainFn = origHeight;
+    origMapOn = await origMapAvailable();
+  }
   const graph = new RoadGraph(ROADS);
   world.graph = graph;
   // Join the Swayambhu stairway foot to the nearest real street so routes reach it.
@@ -313,7 +322,7 @@ export async function buildWorld(scene, renderer) {
   // Start on the real street at the open south-east corner of Basantapur Durbar Square,
   // facing the old palace across the plaza.
   {
-    const st = graph.nearestOnNetwork(56.2, 55.7);
+    const st = graph.nearestOnNetwork(origMapOn ? 45 : 56.2, origMapOn ? 45 : 55.7);
     if (st) {
       START.x = st.x; START.z = st.z;
       START.yaw = Math.atan2(-40 - st.x, -(10 - st.z));
@@ -401,7 +410,7 @@ export async function buildWorld(scene, renderer) {
 
   // ---------- Ground, water, hills ----------
   const cityMap = await loadCityMap();
-  const groundMat = new THREE.MeshStandardMaterial({ map: cityMap || makeGroundTexture(), color: cityMap ? 0xffffff : 0xa48b6d, roughness: 1, metalness: 0 });
+  const groundMat = new THREE.MeshStandardMaterial({ map: cityMap || makeGroundTexture(), color: cityMap ? 0xffffff : 0xa48b6d, roughness: 1, metalness: 0, vertexColors: origMapOn });
   const groundGeo = new THREE.CircleGeometry(13800, 64);
   if (cityMap) {
     // Map the real valley landcover picture on the ground (same rectangle as the original game).
@@ -412,9 +421,57 @@ export async function buildWorld(scene, renderer) {
     }
     guv.needsUpdate = true;
   }
-  const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.09; ground.receiveShadow = true;
-  staticRoot.add(ground); world.groundMat = groundMat;
+  let ground;
+  if (origMapOn) {
+    // Real valley terrain: original heightmap (Swayambhu, Kirtipur and the rim hills)
+    // with the painted valley landcover map, fading to the valley floor at the edges.
+    const N = 321, half = 11520, step = (half * 2) / (N - 1);
+    const pos = new Float32Array(N * N * 3), uv = new Float32Array(N * N * 2), col = new Float32Array(N * N * 3);
+    const rx0 = GROUND_RECT.x0, rz0 = GROUND_RECT.z0, rx1 = rx0 + GROUND_RECT.size, rz1 = rz0 + GROUND_RECT.size;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = j * N + i, x = -half + i * step, z = -half + j * step;
+      const dx = Math.max(rx0 - x, 0, x - rx1), dz = Math.max(rz0 - z, 0, z - rz1);
+      const fade = Math.max(0, 1 - Math.hypot(dx, dz) / 1400);
+      const real0 = terrainHeight(x, z);
+      let h = real0 * fade;
+      const cell = inOrigCell(x, z);
+      if (cell) h -= 0.7; // let the detailed original tile ground sit on top
+      if (!Number.isFinite(h)) h = 0;
+      pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z;
+      uv[k * 2] = Math.min(1, Math.max(0, (x - rx0) / GROUND_RECT.size));
+      uv[k * 2 + 1] = 1 - Math.min(1, Math.max(0, (z - rz0) / GROUND_RECT.size));
+      // Outside the tile map the painted map is muted; tint real hills green-brown.
+      let cr = 1, cg = 1, cb = 1;
+      if (!cell) {
+        const sl = Math.hypot(terrainHeight(x + 24, z) - terrainHeight(x - 24, z), terrainHeight(x, z + 24) - terrainHeight(x, z - 24)) / 48;
+        const th = Math.min(1, Math.max(0, (real0 - 8) / 38));
+        const ts = Math.min(1, Math.max(0, (sl - 0.06) / 0.28));
+        const t = Math.min(1, Math.max(th, ts * 0.9)) * fade;
+        cr = 1 + (0.62 - 1) * t; cg = 1 + (0.86 - 1) * t; cb = 1 + (0.48 - 1) * t;
+      }
+      col[k * 3] = cr; col[k * 3 + 1] = cg; col[k * 3 + 2] = cb;
+    }
+    const idx = new Uint32Array((N - 1) * (N - 1) * 6);
+    let p = 0;
+    for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
+      const a = j * N + i, b = a + 1, c = a + N, d = c + 1;
+      idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d;
+    }
+    const tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    tg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    tg.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    tg.setIndex(new THREE.BufferAttribute(idx, 1));
+    tg.computeVertexNormals();
+    ground = new THREE.Mesh(tg, groundMat);
+    ground.name = 'orig-terrain';
+    ground.receiveShadow = true;
+    staticRoot.add(ground); world.groundMat = groundMat;
+  } else {
+    ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2; ground.position.y = -0.09; ground.receiveShadow = true;
+    staticRoot.add(ground); world.groundMat = groundMat;
+  }
 
   const hillMat = new THREE.MeshStandardMaterial({ color: 0x5c6651, roughness: 1, flatShading: true });
   world.hillMat = hillMat;
@@ -440,7 +497,7 @@ export async function buildWorld(scene, renderer) {
     const m = new THREE.Mesh(g, hillMat); m.position.set(c.x, 0, c.z); m.receiveShadow = true; m.castShadow = false;
     staticRoot.add(m);
   }
-  addHill(SwayambhuHill); addHill(KirtipurHill);
+  if (!origMapOn) { addHill(SwayambhuHill); addHill(KirtipurHill); }
 
   // Real rivers, ponds and green areas from the OpenStreetMap-derived city data.
   const bankMat = new THREE.MeshStandardMaterial({ color: 0x9a927c, roughness: 1 });
@@ -448,7 +505,7 @@ export async function buildWorld(scene, renderer) {
   world.waterMat = waterMat;
   const greenMat = new THREE.MeshStandardMaterial({ color: 0x5f7a4c, roughness: 1, side: THREE.DoubleSide });
   world.greenMat = greenMat;
-  if (OD.ready) {
+  if (OD.ready && !origMapOn) {
     const bankGeos = [], waterGeos = [], pondGeos = [], greenGeos = [];
     const polyGeo = (poly, y) => {
       const contour = [], pos = [];
@@ -500,7 +557,7 @@ export async function buildWorld(scene, renderer) {
   const roadY = terrainHeight;
 
   const curbGeos = [], asphaltGeos = [], brickGeos = [], pathGeos = [], lineGeos = [];
-  for (const road of ROADS) {
+  if (!origMapOn) for (const road of ROADS) {
     const major = road.type === 'ring' || road.type === 'main';
     if (road.type !== 'path') curbGeos.push(ribbon(road.pts, road.width + (major ? 1.8 : 1.0), 0.016, roadY, 5));
     if (major) {
@@ -521,35 +578,41 @@ export async function buildWorld(scene, renderer) {
     const g = mergeGeometries(geos, false);
     const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.name = name; staticRoot.add(m);
   };
-  addMerged(curbGeos, curbMat, 'road-curbs');
-  addMerged(asphaltGeos, asphaltMat, 'road-asphalt');
-  addMerged(brickGeos, brickMat, 'road-brick');
-  addMerged(pathGeos, pathMat, 'road-path');
-  addMerged(lineGeos, lineMat, 'road-lines');
+  if (!origMapOn) {
+    addMerged(curbGeos, curbMat, 'road-curbs');
+    addMerged(asphaltGeos, asphaltMat, 'road-asphalt');
+    addMerged(brickGeos, brickMat, 'road-brick');
+    addMerged(pathGeos, pathMat, 'road-path');
+    addMerged(lineGeos, lineMat, 'road-lines');
+  }
 
   // ---------- Plazas, lawns and ponds base ----------
   function planePatch(w, d, x, z, mat, y = 0.045) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat);
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; staticRoot.add(m); return m;
   }
-  const durbarPave = canvasTexture(makePavingTexture(1, 1).image, 19, 20);
-  planePatch(140, 146, 1, -10, new THREE.MeshStandardMaterial({ map: durbarPave, color: 0xb3a798, roughness: 0.95 }), 0.044);
+  if (!origMapOn) {
+    const durbarPave = canvasTexture(makePavingTexture(1, 1).image, 19, 20);
+    planePatch(140, 146, 1, -10, new THREE.MeshStandardMaterial({ map: durbarPave, color: 0xb3a798, roughness: 0.95 }), 0.044);
+  }
   const patanPave = canvasTexture(makePavingTexture(1, 1).image, 20, 19);
   planePatch(152, 146, 1793, 3417, new THREE.MeshStandardMaterial({ map: patanPave, color: 0xc4b6a4, roughness: 0.95 }), 0.046);
   const boudhaPaveTex = canvasTexture(makePlainPavingTexture(1, 1).image, 16, 16);
   const boudhaPlaza = new THREE.Mesh(new THREE.CircleGeometry(76, 56), new THREE.MeshStandardMaterial({ map: boudhaPaveTex, color: 0xc9bca8, roughness: 0.94 }));
   boudhaPlaza.rotation.x = -Math.PI / 2; boudhaPlaza.position.set(5418, 0.045, -1913); boudhaPlaza.receiveShadow = true; staticRoot.add(boudhaPlaza);
 
-  // Tundikhel green field
-  const tundikhelMat = new THREE.MeshStandardMaterial({ map: canvasTexture(makeGrassTexture().image, 8, 15), color: 0xb7c18a, roughness: 1 });
-  planePatch(280, 360, 922, 330, tundikhelMat, 0.03);
-  // A warm track around it
-  planePatch(312, 392, 922, 330, new THREE.MeshStandardMaterial({ color: 0xb07f66, roughness: 1 }), 0.022);
+  if (!origMapOn) {
+    // Tundikhel green field
+    const tundikhelMat = new THREE.MeshStandardMaterial({ map: canvasTexture(makeGrassTexture().image, 8, 15), color: 0xb7c18a, roughness: 1 });
+    planePatch(280, 360, 922, 330, tundikhelMat, 0.03);
+    // A warm track around it
+    planePatch(312, 392, 922, 330, new THREE.MeshStandardMaterial({ color: 0xb07f66, roughness: 1 }), 0.022);
 
-  // Generic small plaza at several junctions
-  for (const [x, z, r] of [[503, -360, 19], [24, -215, 15], [-105, 12, 13], [292, -590, 18], [342, -276, 14], [980, -360, 20], [1318, 1077, 18], [2158, -930, 18], [3900, -1370, 22], [-2275, -1325, 24], [4572, -790, 16], [1580, 3722, 19]]) {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshStandardMaterial({ map: plainPavingTex, color: 0xd8cbb6, roughness: 1 }));
-    m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); m.receiveShadow = true; staticRoot.add(m);
+    // Generic small plaza at several junctions
+    for (const [x, z, r] of [[503, -360, 19], [24, -215, 15], [-105, 12, 13], [292, -590, 18], [342, -276, 14], [980, -360, 20], [1318, 1077, 18], [2158, -930, 18], [3900, -1370, 22], [-2275, -1325, 24], [4572, -790, 16], [1580, 3722, 19]]) {
+      const m = new THREE.Mesh(new THREE.CircleGeometry(r, 28), new THREE.MeshStandardMaterial({ map: plainPavingTex, color: 0xd8cbb6, roughness: 1 }));
+      m.rotation.x = -Math.PI / 2; m.position.set(x, 0.035, z); m.receiveShadow = true; staticRoot.add(m);
+    }
   }
 
   // ---------- Landmark context and builder ----------
@@ -669,12 +732,17 @@ export async function buildWorld(scene, renderer) {
     world, scene, staticRoot, landmarkRoot, shared, colliders, rand, addMesh, box, cyl, cone, sphere, torus,
     addFlags, addSign, addTree, addLampAt, addPigeons, addHotspot, addBench, addAnimal, addStall,
     addFlagPole, signMats, lampSpots, hotspots, pigeonHomes, benchSpots, treeSpots, animalSpots,
-    glowTex, terrainHeight, av: { inAvoid },
+    glowTex, terrainHeight, av: { inAvoid }, renderer,
   };
   world.ctx = ctx;
 
   await buildOrigLandmarks(ctx, OD);
   await buildOrigDress(ctx);
+  if (origMapOn) {
+    let ok = false;
+    try { ok = await buildOrigMap(ctx); } catch (e) { console.warn('[origmap] build failed', e); }
+    if (!ok) console.warn('[origmap] original map could not be built');
+  }
 
   // ---------- Generated streetscape buildings (instanced) ----------
   const facadeMats = makeFacadeMaterials();
@@ -781,7 +849,7 @@ export async function buildWorld(scene, renderer) {
   }
   // Real streets are many; place houses along a sampled subset around the old city core
   // so the scene stays light.
-  for (let ri = 0; ri < ROADS.length && stripBudget > 0; ri++) {
+  for (let ri = 0; ri < ROADS.length && stripBudget > 0 && !origMapOn; ri++) {
     if (ri % 2 !== 0) continue;
     const road = ROADS[ri];
     if (road.type === 'path' || road.type === 2) continue;
@@ -800,7 +868,7 @@ export async function buildWorld(scene, renderer) {
     { x: -700, z: 700, r: 700, p: 0.45 }, { x: 3200, z: 2100, r: 850, p: 0.4 },
   ];
   let fillerCount = 0;
-  for (let gx = -1300; gx <= 6300 && fillerCount < fillerLimit; gx += 46) {
+  for (let gx = -1300; gx <= 6300 && fillerCount < fillerLimit && !origMapOn; gx += 46) {
     for (let gz = -2850; gz <= 4750 && fillerCount < fillerLimit; gz += 46) {
       const x = gx + (rand() - 0.5) * 28, z = gz + (rand() - 0.5) * 28;
       let prob = 0.1;
@@ -883,6 +951,7 @@ export async function buildWorld(scene, renderer) {
 
   // ---------- Trees outside the landmark set ----------
   // Roadside trees: spaced along main and ring roads on alternating sides.
+  if (!origMapOn) {
   for (let ri = 0; ri < ROADS.length; ri++) {
     const road = ROADS[ri];
     if (road.type !== 'ring' && road.type !== 'main') continue;
@@ -925,6 +994,8 @@ export async function buildWorld(scene, renderer) {
     addTree(x, z, 0.75 + rand() * 0.6);
   }
 
+  }
+
   // Instanced trees
   {
     const specs = treeSpots;
@@ -949,7 +1020,7 @@ export async function buildWorld(scene, renderer) {
   }
 
   // ---------- Street lamps ----------
-  for (let ri = 0; ri < ROADS.length; ri++) {
+  if (!origMapOn) for (let ri = 0; ri < ROADS.length; ri++) {
     const road = ROADS[ri];
     if (road.type !== 'main' && road.type !== 'ring') continue;
     if (road.c > 3 || ri % 3 !== 0) continue;
@@ -1106,6 +1177,7 @@ export async function buildWorld(scene, renderer) {
     facadeMats.forEach(m => { m.emissive.setHex(id === 'dusk' ? 0x2a2220 : 0x000000); m.emissiveIntensity = id === 'dusk' ? 0.32 : 0; });
     world.lampLevel = p.lamp;
     world.sunSprite.position.copy(dir).multiplyScalar(11000);
+    if (origMapOn) syncOrigMap(world, scene);
   };
 
   world.update = function (dt, time, playerPos) {
@@ -1129,6 +1201,7 @@ export async function buildWorld(scene, renderer) {
       p1.position.set(a.x - 0.9, a.y + 5.9, a.z); p1.intensity = level * 160;
       if (b) { p2.position.set(b.x - 0.9, b.y + 5.9, b.z); p2.intensity = level * 160; }
     }
+    if (world.updateOrigMap) world.updateOrigMap(playerPos);
   };
   world.townLights = townLights;
   world.ridges = ridges;
