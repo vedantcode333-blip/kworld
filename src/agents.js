@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CROWD_LINES, SORRY_REPLIES } from './data.js';
+import { loadPeopleAssets, PersonView, pickLook } from './origpeople.js';
 
 const TAU = Math.PI * 2;
 const q = new THREE.Quaternion(), q2 = new THREE.Quaternion();
@@ -10,6 +11,7 @@ function rng(seed) { let s = seed % 2147483647 || 1; return () => (s = (s * 1680
 
 export class Crowd {
   constructor(scene, world, count = 70) {
+    this.scene = scene;
     this.world = world;
     this.rand = rng(424242);
     this.people = [];
@@ -18,6 +20,10 @@ export class Crowd {
     this.density = 1;
     this.nextShout = 0;
     this.introDone = false;
+    this.assets = null;
+    this.root = new THREE.Group();
+    this.root.name = 'orig-people';
+    scene.add(this.root);
     this.hubs = [
       { x: 2, z: 18, rMin: 3, rMax: 25, n: 15, y: 0 },
       { x: -26, z: 8, rMin: 2, rMax: 13, n: 4 },
@@ -44,35 +50,21 @@ export class Crowd {
       { x: 2150, z: -922, rMin: 3, rMax: 11, n: 2 },
       { x: 1157, z: 3118, rMin: 4, rMax: 16, n: 3 },
     ];
-    this._makeMeshes(scene);
+    this._makePeople();
+    this.ready = this._load();
   }
 
-  _makeMeshes(scene) {
-    const totalBase = this.walkCount + this.hubs.reduce((a, h) => a + h.n, 0);
-    this.max = Math.ceil(totalBase * 1.15) + 8;
-    const bodyGeo = new THREE.CapsuleGeometry(0.205, 0.48, 3, 7);
-    const headGeo = new THREE.SphereGeometry(0.158, 8, 6);
-    const legGeo = new THREE.BoxGeometry(0.145, 0.62, 0.16);
-    const bodyMat = new THREE.MeshStandardMaterial({ roughness: 0.92 });
-    const headMat = new THREE.MeshStandardMaterial({ color: 0xb9805a, roughness: 0.88 });
-    const legMat = new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.95 });
-    this.bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, this.max);
-    this.headMesh = new THREE.InstancedMesh(headGeo, headMat, this.max);
-    this.legMesh = new THREE.InstancedMesh(legGeo, legMat, this.max * 2);
-    for (const m of [this.bodyMesh, this.headMesh, this.legMesh]) { m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false; scene.add(m); }
-    this.bodyMesh.count = 0; this.headMesh.count = 0; this.legMesh.count = 0;
-
-    // create walkers and idlers up to max
+  _makePeople() {
+    this.people = [];
     for (let i = 0; i < this.walkCount; i++) {
-      const p = this._newPerson('walk', i);
+      const p = this._newPerson('walk');
       this.people.push(p);
     }
     for (const h of this.hubs) {
       for (let k = 0; k < h.n; k++) {
-        const p = this._newPerson('idle', this.people.length);
+        const p = this._newPerson('idle');
         const a = this.rand() * TAU, rr = h.rMin + Math.sqrt(this.rand()) * (h.rMax - h.rMin);
-        let x = h.x + Math.cos(a) * rr, z = h.z + Math.sin(a) * rr;
-        if (this.world.heightAt) { /* terrain applied later per frame */ }
+        const x = h.x + Math.cos(a) * rr, z = h.z + Math.sin(a) * rr;
         p.home = { x, z };
         p.hub = h;
         p.yaw = this.rand() * TAU; p.yawTarget = p.yaw;
@@ -82,42 +74,61 @@ export class Crowd {
         this.people.push(p);
       }
     }
-    // remove accidental extras beyond max from list
-    this.people.length = Math.min(this.people.length, this.max);
-    // colours and starting positions
-    const clothing = [0xb33a34, 0x2f6f7a, 0xd08a2e, 0x5c7b46, 0x7a4e8c, 0xd7cbb8, 0x32527b, 0xb26047, 0x2e7a62, 0xe0b84f, 0x8a3038, 0xc76c8e, 0x6f8798, 0x394d36, 0xe6dfd2];
-    const skins = [0xb9805a, 0xa16c48, 0xc7956f, 0x8f5f3e, 0xd1a07a];
-    const col = new THREE.Color();
     this.people.forEach((p, i) => {
       p.idx = i;
       p.active = false; p.inView = true;
-      p.baseColor = clothing[Math.floor(this.rand() * clothing.length)];
-      p.skin = skins[Math.floor(this.rand() * skins.length)];
       p.scale = 0.9 + this.rand() * 0.17;
       if (p.mode === 'walk') this._respawn(p, 8, 47, true);
     });
-    this._syncColors();
-    this._refreshCount();
+    this._active = [];
+  }
+
+  async _load() {
+    try {
+      this.assets = await loadPeopleAssets();
+      if (!this.assets) return;
+      // re-apply the current density now that models can be shown
+      this.setDensity(this.density);
+    } catch (e) {
+      console.warn('[people] original people could not load', e && e.message);
+    }
   }
 
   _newPerson(mode) {
     return {
       mode, edge: null, t: 0, dir: 1, side: 1, speed: 1.2, phase: this.rand() * TAU, x: 0, z: 0, y: 0,
-      yaw: 0, yawTarget: 0, active: false, angry: false, angryT: 0, happyT: 0, line: 0, cooldown: 0, baseColor: 0xffffff, skin: 0xb9805a, scale: 1,
+      yaw: 0, yawTarget: 0, active: false, angry: false, angryT: 0, happyT: 0, reactT: 0, line: 0, cooldown: 0,
       idx: 0, hub: null, home: null, hubAngle: 0, hubRadius: 10, hubSpeed: 0, idleBob: 0, isSitting: false,
+      view: null, look: null,
     };
   }
 
-  _syncColors() {
-    const col = new THREE.Color();
-    this.people.forEach((p, i) => { col.setHex(p.baseColor); this.bodyMesh.setColorAt(i, col); col.setHex(p.skin); this.headMesh.setColorAt(i, col); });
-    if (this.bodyMesh.instanceColor) this.bodyMesh.instanceColor.needsUpdate = true;
-    if (this.headMesh.instanceColor) this.headMesh.instanceColor.needsUpdate = true;
+  _ensureView(p) {
+    if (p.view || !this.assets) return;
+    if (!p.look) p.look = pickLook(this.assets, this.rand);
+    try {
+      const v = new PersonView(this.assets, p.look.wear, p.look.head, p.look.hair);
+      v.group.visible = false;
+      v.setLOD(0);
+      p.view = v;
+      this.root.add(v.group);
+    } catch (e) {
+      console.warn('[people] person failed', e && e.message);
+      p.look = null;
+    }
   }
 
-  _refreshCount() {
-    const n = this.people.length;
-    this.bodyMesh.count = n; this.headMesh.count = n; this.legMesh.count = n * 2;
+  // Make a person react with an original gesture clip: yells when shouted at,
+  // a namaste for a greeting, a calm hand for an apology.
+  _react(p, kind) {
+    if (!this.assets) return;
+    this._ensureView(p);
+    if (!p.view) return;
+    let names, dur;
+    if (kind === 'angry') { names = ['yell_b', 'yell_c', 'yell_a', 'yell_d', 'fist', 'angry']; dur = 2.4; }
+    else if (kind === 'sorry') { names = ['slow', 'stop_palm']; dur = 2.2; }
+    else { names = ['namaste']; dur = 2.4; }
+    if (p.view.playReaction(names, dur)) p.reactT = dur;
   }
 
   _respawn(p, px, pz, initial = false) {
@@ -134,7 +145,7 @@ export class Crowd {
       else if (d > 32 && d < 125) { best = { e, t, d }; break; }
       if (!best && d > 18 && d < 170) best = { e, t, d };
     }
-    if (!best) best = { e: edges[0], t: 0.5 };
+    if (!best) { const e = edges[Math.floor(this.rand() * edges.length)]; best = { e, t: 0.12 + this.rand() * 0.76 }; }
     p.edge = best.e; p.t = best.t; p.dir = this.rand() < 0.5 ? 1 : -1;
     p.side = (this.rand() < 0.5 ? -1 : 1) * Math.min(best.e.width * 0.31 + 0.55, best.e.width / 2 - 0.3);
     p.speed = 0.95 + this.rand() * 0.75;
@@ -150,44 +161,36 @@ export class Crowd {
     this.density = level;
     const activeWalk = [0, Math.round(this.walkCount * 0.42), this.walkCount, Math.round(this.walkCount * 1.22)];
     const activeIdle = [0, 0.45, 1, 1.28];
-    let shown = 0;
     const list = this.people;
-    for (const p of list) {
-      if (p.mode === 'walk') { p.active = false; }
-      else { p.active = false; }
-    }
-    // walkers active first N
     let wc = 0;
     for (const p of list) if (p.mode === 'walk') { p.active = wc < activeWalk[Math.min(3, level)]; wc++; }
     const idleFrac = activeIdle[Math.min(3, level)];
-    let ic = 0, itotal = list.length - wc;
+    let ic = 0;
+    const itotal = list.length - wc;
     for (const p of list) if (p.mode === 'idle') { p.active = ic < Math.round(itotal * idleFrac); ic++; }
-    // Compact active people to the front so count stays small
+    // Compact active people so updates stay small
     const active = list.filter(p => p.active);
     this.activeCount = active.length;
-    for (const m of [this.bodyMesh, this.headMesh]) m.count = active.length;
-    this.legMesh.count = active.length * 2;
-    // keep instance colours matched to the compacted active list
-    const col = new THREE.Color();
-    active.forEach((p, i) => { col.setHex(p.baseColor); this.bodyMesh.setColorAt(i, col); col.setHex(p.skin); this.headMesh.setColorAt(i, col); });
-    if (this.bodyMesh.instanceColor) this.bodyMesh.instanceColor.needsUpdate = true;
-    if (this.headMesh.instanceColor) this.headMesh.instanceColor.needsUpdate = true;
     this._active = active;
+    for (const p of list) {
+      if (!p.active && p.view) { p.view.group.visible = false; p.view.clearReaction(); p.reactT = 0; }
+    }
   }
 
   update(dt, time, player) {
-    const active = this._active || this.people;
+    const active = this._active || [];
     const W = this.world;
-    let wcount = 0;
     for (let ai = 0; ai < active.length; ai++) {
       const p = active[ai];
       const dPlayer = Math.hypot(p.x - player.x, p.z - player.z);
+      let moving = false;
       if (p.mode === 'walk') {
         if (!p.edge || dPlayer > 165) { this._respawn(p, player.x, player.z, false); }
         const e = p.edge, A = W.graph.nodes[e.a], B = W.graph.nodes[e.b];
         const dx = B.x - A.x, dz = B.z - A.z, len = e.len || Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
-        // keep away from the player on foot: pause when directly ahead
-        const nearPlayer = dPlayer < 1.15;
+        // keep away from the player on foot: pause when directly ahead;
+        // stop to shout or greet while reacting
+        const nearPlayer = dPlayer < 1.15 || p.reactT > 0;
         const stepSpeed = p.speed * (p.angry ? 1.35 : 1) * (nearPlayer ? 0.0 : 1);
         p.t += (p.dir * stepSpeed * dt) / len;
         if (p.t > 0.97) { p.t = 0.97; p.dir = -1; }
@@ -210,66 +213,56 @@ export class Crowd {
         p.yawTarget = Math.atan2(-(ux2 * p.dir), -(uz2 * p.dir));
         p.x = px; p.z = pz;
         // stride
-        const moving = !nearPlayer;
+        moving = !nearPlayer && p.reactT <= 0;
         if (moving) p.phase += dt * (6.4 + p.speed * 1.8) * (p.angry ? 1.3 : 1);
-        p.walkAmp = (moving ? 0.44 : 0.05) * (p.angry ? 1.15 : 1);
-        p.y = W.heightAt(px, pz) + 0.035 + (moving ? Math.abs(Math.sin(p.phase)) * 0.018 : 0);
-        p.x += Math.sin(p.phase * 0.5) * 0.02;
+        p.y = W.heightAt(px, pz) + 0.02;
       } else {
         // idlers: small hub circles for groups, fixed for parked ones
         const h = p.hub;
         if (h.ring) {
-          p.hubAngle += p.hubSpeed * dt;
-          p.x = h.x + Math.cos(p.hubAngle) * p.hubRadius; p.z = h.z + Math.sin(p.hubAngle) * p.hubRadius;
-          p.yawTarget = Math.atan2(Math.cos(p.hubAngle), -Math.sin(p.hubAngle)) * (p.hubSpeed > 0 ? 1 : -1) + Math.PI;
-          p.phase += dt * 1.9; p.walkAmp = 0.08;
+          if (p.reactT <= 0) {
+            p.hubAngle += p.hubSpeed * dt;
+            p.x = h.x + Math.cos(p.hubAngle) * p.hubRadius; p.z = h.z + Math.sin(p.hubAngle) * p.hubRadius;
+            p.yawTarget = Math.atan2(Math.cos(p.hubAngle), -Math.sin(p.hubAngle)) * (p.hubSpeed > 0 ? 1 : -1) + Math.PI;
+          }
+          p.phase += dt * 1.9;
+          moving = p.reactT <= 0;
         } else {
           p.wander = (p.wander || 0) - dt;
           p.yawTarget = p.yaw + Math.sin(time * 0.17 + p.idleBob) * 0.55;
-          p.phase += dt * 0.7; p.walkAmp = 0.025;
+          p.phase += dt * 0.7;
         }
-        p.y = W.heightAt(p.x, p.z) + 0.035;
+        p.y = W.heightAt(p.x, p.z) + 0.02;
+      }
+      // face the player while shouting or greeting
+      if (p.reactT > 0) {
+        p.reactT -= dt; if (p.reactT < 0) p.reactT = 0;
+        const fdx = player.x - p.x, fdz = player.z - p.z, fd = Math.hypot(fdx, fdz);
+        if (fd > 0.2 && fd < 30) p.yawTarget = Math.atan2(-fdx, -fdz);
       }
       // yaw interpolation and timers
       let dy = p.yawTarget - p.yaw; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU;
       p.yaw += dy * Math.min(1, dt * 5);
       if (p.angryT > 0) { p.angryT -= dt; if (p.angryT <= 0) p.angry = false; }
       p.yawDraw = p.yaw;
-      this._writePerson(ai, p, time);
-    }
-  }
 
-  _writePerson(ai, p, time) {
-    const s = p.scale || 1;
-    // body at y + 1.06*s
-    const bob = p.mode === 'idle' ? Math.sin(time * 1.4 + p.idleBob) * 0.008 : 0;
-    q.setFromAxisAngle(yAxis, p.yawDraw || p.yaw || 0);
-    v3.set(p.x, p.y + 1.06 * s + bob, p.z); sc.set(s, s, s);
-    mat4.compose(v3, q, sc); this.bodyMesh.setMatrixAt(ai, mat4);
-    v3.set(p.x, p.y + 1.64 * s + bob + (p.mode === 'idle' ? Math.sin(time * 0.8 + p.idleBob) * 0.012 : 0), p.z);
-    mat4.compose(v3, q, sc); this.headMesh.setMatrixAt(ai, mat4);
-    const swing = Math.sin(p.phase) * (p.walkAmp || 0.05);
-    for (let k = 0; k < 2; k++) {
-      const lq = q2.setFromAxisAngle(yAxis, p.yawDraw || p.yaw || 0);
-      // tilt around local X for stride
-      q2.setFromAxisAngle(yAxis, (p.yawDraw || p.yaw || 0));
-      const sx = k === 0 ? -0.11 : 0.11, ang = k === 0 ? swing : -swing;
-      v3b.set(sx * s, 0.13 * s + Math.sin(ang) * 0.29 * s, -Math.sin(ang) * 0.29 * s);
-      v3b.applyQuaternion(q2);
-      v3.set(p.x + v3b.x, p.y + 0.5 * s + Math.sin(ang) * 0.29 * s * 0 + 0.0, p.z + v3b.z);
-      // Simpler: centre the leg at hip minus rotated half length, using yaw+stride rotation
-      const combined = new THREE.Quaternion().setFromAxisAngle(yAxis, p.yawDraw || p.yaw || 0)
-        .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ang));
-      const lx = sx, ly = -0.31;
-      const off = new THREE.Vector3(lx * s, ly * s, 0).applyQuaternion(q2);
-      v3.set(p.x + off.x, p.y + 0.86 * s + off.y + bob, p.z + off.z);
-      sc.set(s, s, s);
-      mat4.compose(v3, combined, sc);
-      this.legMesh.setMatrixAt(ai * 2 + k, mat4);
+      // original model: only people near the player need a mesh and a mixer
+      if (dPlayer > 95) {
+        if (p.view) { if (p.view.group.visible) p.view.group.visible = false; if (p.view.reactLeft > 0) p.view.clearReaction(); }
+        continue;
+      }
+      if (!p.view) this._ensureView(p);
+      const v = p.view;
+      if (v) {
+        v.group.visible = true;
+        v.group.position.set(p.x, p.y, p.z);
+        v.group.rotation.y = p.yawDraw;
+        const lod = dPlayer < 20 ? 0 : dPlayer < 55 ? 1 : 2;
+        v.setLOD(lod);
+        if (moving) v.playWalk(); else v.playStand();
+        v.update(dt);
+      }
     }
-    this.bodyMesh.instanceMatrix.needsUpdate = true;
-    this.headMesh.instanceMatrix.needsUpdate = true;
-    this.legMesh.instanceMatrix.needsUpdate = true;
   }
 
   // Called by the game when the bike passes too close at speed. Returns a person to shout, if due.
@@ -285,6 +278,7 @@ export class Crowd {
     }
     if (!best) return null;
     best.angry = true; best.angryT = 8.5; best.line = Math.floor(Math.random() * CROWD_LINES.length);
+    this._react(best, 'angry');
     this.nextShout = time + 3.2;
     v3.set(best.x, best.y + 1.95, best.z);
     return { person: best, line: CROWD_LINES[best.line], kind: 'angry' };
@@ -293,7 +287,7 @@ export class Crowd {
   // N key: apologise to an angry person, or greet someone nearby.
   interact(x, z, time, radius = 8.5) {
     const active = this._active || [];
-    let angryBest = null, ad = 15, nearBest = null, nd = radius;
+    let angryBest = null, ad = 16, nearBest = null, nd = radius;
     for (const p of active) {
       const d = Math.hypot(p.x - x, p.z - z);
       if (p.angry && d < ad) { ad = d; angryBest = p; }
@@ -301,11 +295,13 @@ export class Crowd {
     }
     if (angryBest) {
       angryBest.angry = false; angryBest.angryT = 0; angryBest.happyT = 4;
+      this._react(angryBest, 'sorry');
       const reply = SORRY_REPLIES[Math.floor(Math.random() * SORRY_REPLIES.length)];
       return { person: angryBest, line: reply, kind: 'sorry' };
     }
     if (nearBest) {
       nearBest.happyT = 3;
+      this._react(nearBest, 'namaste');
       return { person: nearBest, line: ['नमस्ते!', 'Namaste!'], kind: 'namaste' };
     }
     return null;
