@@ -68,6 +68,7 @@ async function boot() {
   await nextFrame();
   await wait(20);
   const game = new Game({ scene, camera, renderer, world });
+  try { await game.crowd.ready; } catch (e) { console.warn('people not ready', e); }
   const ui = new UI(game);
   game.attachUI(ui);
 
