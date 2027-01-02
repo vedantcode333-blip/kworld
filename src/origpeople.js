@@ -164,10 +164,11 @@ function sharedMats() {
 // ---------------------------------------------------------------------------
 export async function loadPeopleAssets(base = BASE) {
   if (!ORIG_ON) return null;
-  const [folkBuf, headsBuf, gltf, hairSrc] = await Promise.all([
+  const [folkBuf, headsBuf, gltf, npcGltf, hairSrc] = await Promise.all([
     fetch(base + 'models/folk.bin').then(r => { if (!r.ok) throw new Error('folk.bin ' + r.status); return r.arrayBuffer(); }),
     fetch(base + 'models/heads.bin').then(r => { if (!r.ok) throw new Error('heads.bin ' + r.status); return r.arrayBuffer(); }),
     gltfLoader().loadAsync(base + 'models/people_anims.glb'),
+    gltfLoader().loadAsync(base + 'models/npc_anims.glb').catch(() => null),
     loadImageTex(base + 'models/heads/hair.webp', true).then(t => {
       const c = document.createElement('canvas'); c.width = 256; c.height = 192;
       c.getContext('2d').drawImage(t.image, 0, 0, 256, 192);
@@ -195,6 +196,9 @@ export async function loadPeopleAssets(base = BASE) {
     parts: {},
   };
   for (const c of assets.clips) assets.clipMap.set(c.name, c);
+  // Gesture clips from the original game (angry, yell_a..d, slow, stop_palm, wave ...).
+  // They use the same rig names, so they play on the cloned skeleton.
+  if (npcGltf) for (const c of npcGltf.animations || []) if (!assets.clipMap.has(c.name)) assets.clipMap.set(c.name, c);
 
   // Only the wear types and heads this crowd uses.
   const usedHeads = new Set();
@@ -441,6 +445,8 @@ export class PersonView {
     this.lod = -1;
     this.act = null;
     this.clipName = '';
+    this.reactAct = null;
+    this.reactLeft = 0;
     this.group = new THREE.Group();
     this.group.name = 'person';
 
@@ -527,15 +533,44 @@ export class PersonView {
   }
 
   playWalk() {
-    if (!this.walkClips.length) return;
+    if (this.reactLeft > 0 || !this.walkClips.length) return;
     if (!this._walkName) this._walkName = this.walkClips[(Math.random() * this.walkClips.length) | 0];
     this._play(this._walkName);
   }
 
   playStand() {
-    if (!this.standClips.length) return;
+    if (this.reactLeft > 0 || !this.standClips.length) return;
     if (!this._standName) this._standName = Math.random() < 0.55 ? 'stand' : this.standClips[(Math.random() * this.standClips.length) | 0];
     this._play(this._standName, 0.3);
+  }
+
+  // Play a one-off original gesture (angry yell, namaste, calm-down hand).
+  // Returns false when none of the given clips exist.
+  playReaction(names, dur = 2.4) {
+    const list = (Array.isArray(names) ? names : [names]).filter(n => this.assets.clipMap.has(n));
+    if (!list.length) return false;
+    const clip = this.assets.clipMap.get(list[(Math.random() * list.length) | 0]);
+    if (this.act) this.act.fadeOut(0.18);
+    if (this.reactAct) this.reactAct.fadeOut(0.12);
+    const next = this.mixer.clipAction(clip);
+    next.reset();
+    const loop = clip.duration > dur + 0.05;
+    next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    next.clampWhenFinished = !loop;
+    next.enabled = true;
+    next.play();
+    this.reactAct = next;
+    this.clipName = '';
+    this.act = null;
+    this.reactLeft = dur;
+    return true;
+  }
+
+  clearReaction() {
+    if (this.reactAct) { this.reactAct.stop(); this.reactAct = null; }
+    this.reactLeft = 0;
+    this.clipName = '';
+    this.act = null;
   }
 
   setLOD(lod) {
@@ -557,6 +592,16 @@ export class PersonView {
   }
 
   update(dt) {
+    if (this.reactLeft > 0) {
+      this.reactLeft -= dt;
+      if (this.reactLeft <= 0) {
+        if (this.reactAct) this.reactAct.fadeOut(0.22);
+        this.reactAct = null;
+        this.reactLeft = 0;
+        this.clipName = '';
+        this.act = null;
+      }
+    }
     this.mixer.update(dt);
   }
 }

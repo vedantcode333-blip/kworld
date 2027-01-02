@@ -97,7 +97,7 @@ export class Crowd {
   _newPerson(mode) {
     return {
       mode, edge: null, t: 0, dir: 1, side: 1, speed: 1.2, phase: this.rand() * TAU, x: 0, z: 0, y: 0,
-      yaw: 0, yawTarget: 0, active: false, angry: false, angryT: 0, happyT: 0, line: 0, cooldown: 0,
+      yaw: 0, yawTarget: 0, active: false, angry: false, angryT: 0, happyT: 0, reactT: 0, line: 0, cooldown: 0,
       idx: 0, hub: null, home: null, hubAngle: 0, hubRadius: 10, hubSpeed: 0, idleBob: 0, isSitting: false,
       view: null, look: null,
     };
@@ -116,6 +116,19 @@ export class Crowd {
       console.warn('[people] person failed', e && e.message);
       p.look = null;
     }
+  }
+
+  // Make a person react with an original gesture clip: yells when shouted at,
+  // a namaste for a greeting, a calm hand for an apology.
+  _react(p, kind) {
+    if (!this.assets) return;
+    this._ensureView(p);
+    if (!p.view) return;
+    let names, dur;
+    if (kind === 'angry') { names = ['yell_b', 'yell_c', 'yell_a', 'yell_d', 'fist', 'angry']; dur = 2.4; }
+    else if (kind === 'sorry') { names = ['slow', 'stop_palm']; dur = 2.2; }
+    else { names = ['namaste']; dur = 2.4; }
+    if (p.view.playReaction(names, dur)) p.reactT = dur;
   }
 
   _respawn(p, px, pz, initial = false) {
@@ -160,7 +173,7 @@ export class Crowd {
     this.activeCount = active.length;
     this._active = active;
     for (const p of list) {
-      if (!p.active && p.view) p.view.group.visible = false;
+      if (!p.active && p.view) { p.view.group.visible = false; p.view.clearReaction(); p.reactT = 0; }
     }
   }
 
@@ -175,8 +188,9 @@ export class Crowd {
         if (!p.edge || dPlayer > 165) { this._respawn(p, player.x, player.z, false); }
         const e = p.edge, A = W.graph.nodes[e.a], B = W.graph.nodes[e.b];
         const dx = B.x - A.x, dz = B.z - A.z, len = e.len || Math.hypot(dx, dz) || 1, ux = dx / len, uz = dz / len;
-        // keep away from the player on foot: pause when directly ahead
-        const nearPlayer = dPlayer < 1.15;
+        // keep away from the player on foot: pause when directly ahead;
+        // stop to shout or greet while reacting
+        const nearPlayer = dPlayer < 1.15 || p.reactT > 0;
         const stepSpeed = p.speed * (p.angry ? 1.35 : 1) * (nearPlayer ? 0.0 : 1);
         p.t += (p.dir * stepSpeed * dt) / len;
         if (p.t > 0.97) { p.t = 0.97; p.dir = -1; }
@@ -199,24 +213,32 @@ export class Crowd {
         p.yawTarget = Math.atan2(-(ux2 * p.dir), -(uz2 * p.dir));
         p.x = px; p.z = pz;
         // stride
-        moving = !nearPlayer;
+        moving = !nearPlayer && p.reactT <= 0;
         if (moving) p.phase += dt * (6.4 + p.speed * 1.8) * (p.angry ? 1.3 : 1);
         p.y = W.heightAt(px, pz) + 0.02;
       } else {
         // idlers: small hub circles for groups, fixed for parked ones
         const h = p.hub;
         if (h.ring) {
-          p.hubAngle += p.hubSpeed * dt;
-          p.x = h.x + Math.cos(p.hubAngle) * p.hubRadius; p.z = h.z + Math.sin(p.hubAngle) * p.hubRadius;
-          p.yawTarget = Math.atan2(Math.cos(p.hubAngle), -Math.sin(p.hubAngle)) * (p.hubSpeed > 0 ? 1 : -1) + Math.PI;
+          if (p.reactT <= 0) {
+            p.hubAngle += p.hubSpeed * dt;
+            p.x = h.x + Math.cos(p.hubAngle) * p.hubRadius; p.z = h.z + Math.sin(p.hubAngle) * p.hubRadius;
+            p.yawTarget = Math.atan2(Math.cos(p.hubAngle), -Math.sin(p.hubAngle)) * (p.hubSpeed > 0 ? 1 : -1) + Math.PI;
+          }
           p.phase += dt * 1.9;
-          moving = true;
+          moving = p.reactT <= 0;
         } else {
           p.wander = (p.wander || 0) - dt;
           p.yawTarget = p.yaw + Math.sin(time * 0.17 + p.idleBob) * 0.55;
           p.phase += dt * 0.7;
         }
         p.y = W.heightAt(p.x, p.z) + 0.02;
+      }
+      // face the player while shouting or greeting
+      if (p.reactT > 0) {
+        p.reactT -= dt; if (p.reactT < 0) p.reactT = 0;
+        const fdx = player.x - p.x, fdz = player.z - p.z, fd = Math.hypot(fdx, fdz);
+        if (fd > 0.2 && fd < 30) p.yawTarget = Math.atan2(-fdx, -fdz);
       }
       // yaw interpolation and timers
       let dy = p.yawTarget - p.yaw; while (dy > Math.PI) dy -= TAU; while (dy < -Math.PI) dy += TAU;
@@ -226,7 +248,7 @@ export class Crowd {
 
       // original model: only people near the player need a mesh and a mixer
       if (dPlayer > 95) {
-        if (p.view && p.view.group.visible) p.view.group.visible = false;
+        if (p.view) { if (p.view.group.visible) p.view.group.visible = false; if (p.view.reactLeft > 0) p.view.clearReaction(); }
         continue;
       }
       if (!p.view) this._ensureView(p);
@@ -256,6 +278,7 @@ export class Crowd {
     }
     if (!best) return null;
     best.angry = true; best.angryT = 8.5; best.line = Math.floor(Math.random() * CROWD_LINES.length);
+    this._react(best, 'angry');
     this.nextShout = time + 3.2;
     v3.set(best.x, best.y + 1.95, best.z);
     return { person: best, line: CROWD_LINES[best.line], kind: 'angry' };
@@ -264,7 +287,7 @@ export class Crowd {
   // N key: apologise to an angry person, or greet someone nearby.
   interact(x, z, time, radius = 8.5) {
     const active = this._active || [];
-    let angryBest = null, ad = 15, nearBest = null, nd = radius;
+    let angryBest = null, ad = 16, nearBest = null, nd = radius;
     for (const p of active) {
       const d = Math.hypot(p.x - x, p.z - z);
       if (p.angry && d < ad) { ad = d; angryBest = p; }
@@ -272,11 +295,13 @@ export class Crowd {
     }
     if (angryBest) {
       angryBest.angry = false; angryBest.angryT = 0; angryBest.happyT = 4;
+      this._react(angryBest, 'sorry');
       const reply = SORRY_REPLIES[Math.floor(Math.random() * SORRY_REPLIES.length)];
       return { person: angryBest, line: reply, kind: 'sorry' };
     }
     if (nearBest) {
       nearBest.happyT = 3;
+      this._react(nearBest, 'namaste');
       return { person: nearBest, line: ['नमस्ते!', 'Namaste!'], kind: 'namaste' };
     }
     return null;
